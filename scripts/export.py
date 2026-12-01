@@ -314,6 +314,23 @@ def render_svg(source: Path, view_id: str, naming: dict) -> list[Path]:
     return renamed
 
 
+def content_address_svg_pages(pages: list[Path]) -> list[Path]:
+    """Use each final SVG's bytes in its URL, not a reusable page-N.svg URL.
+
+    Call after tag_svg: its measure IDs and title adjustments must contribute
+    to the fingerprint. The manifest then references immutable per-page URLs,
+    even if a release is republished under the same revision.
+    """
+    addressed = []
+    for page in pages:
+        if not re.fullmatch(r"page-\d+\.svg", page.name):
+            raise ValueError(f"Unexpected SVG page filename: {page.name}")
+        target = page.with_name(f"{page.stem}-{digest(page.read_bytes())}.svg")
+        page.rename(target)
+        addressed.append(target)
+    return addressed
+
+
 def _svg_translation(transform: str) -> tuple[float, float]:
     match = re.search(r"translate\(\s*(-?[\d.]+)[,\s]+(-?[\d.]+)\s*\)", transform)
     return (float(match.group(1)), float(match.group(2))) if match else (0., 0.)
