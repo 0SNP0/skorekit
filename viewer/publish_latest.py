@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
@@ -99,8 +100,12 @@ def validate_published(project: Path, expected_tag: str) -> dict:
     for name, view in manifest["views"].items():
         for raw in view["pages"]:
             path = safe_member("viewer/" + raw, "viewer")
-            if not (root / Path(*path.parts)).is_file():
+            file = root / Path(*path.parts)
+            if not file.is_file():
                 raise FileNotFoundError(f"SVG missing for {name}: {raw}")
+            fingerprint = re.fullmatch(r"page-\d+-([0-9a-f]{64})\.svg", path.name)
+            if fingerprint and hashlib.sha256(file.read_bytes()).hexdigest() != fingerprint[1]:
+                raise ValueError(f"SVG fingerprint mismatch for {name}: {raw}")
     for track in manifest["audio_tracks"]:
         path = safe_member(track["path"].removeprefix("../"), "audio")
         if path.suffix.lower() != ".mp3" or not (root / Path(*path.parts)).is_file():
